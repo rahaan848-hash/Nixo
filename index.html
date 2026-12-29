@@ -1,0 +1,131 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nixo</title>
+<style>
+  body { font-family: sans-serif; background: #f2f4f8; padding: 16px; }
+  h1 { color: #1d4ed8; }
+  input, button {
+    display: block; box-sizing: border-box; width: 100%;
+    padding: 14px; margin-bottom: 10px; font-size: 16px;
+    border-radius: 8px; border: 1px solid #ccc;
+  }
+  button { background: #1d4ed8; color: white; border: none; }
+  ul { padding: 0; list-style: none; }
+  li { background: white; padding: 14px; margin-bottom: 8px; border-radius: 8px; }
+  .low { background: #fee2e2; color: #b91c1c; }
+</style>
+
+<h1>Nixo</h1>
+
+<h2>Add stock</h2>
+<input id="sname" placeholder="Item name">
+<input id="sqty" type="number" placeholder="How many received">
+<input id="cost" type="number" placeholder="Buying price for one">
+<button onclick="addStock()">Add stock</button>
+<ul id="stockList"></ul>
+
+<h2>New sale</h2>
+<input id="item" placeholder="Item name">
+<input id="qty" type="number" placeholder="Quantity">
+<input id="price" type="number" placeholder="Selling price for one">
+<button onclick="addSale()">Add sale</button>
+<h2>Total sales: <span id="total">0</span></h2>
+<h2>Profit: <span id="profit">0</span></h2>
+<ul id="list"></ul>
+
+<script>
+  let sales = JSON.parse(localStorage.getItem("nixoSales")) || [];
+  let stock = JSON.parse(localStorage.getItem("nixoStock")) || [];
+
+  const get = id => document.getElementById(id);
+  const clean = text => text.trim().toUpperCase();
+  const find = name => stock.find(p => p.name === clean(name));
+
+  function save() {
+    localStorage.setItem("nixoSales", JSON.stringify(sales));
+    localStorage.setItem("nixoStock", JSON.stringify(stock));
+  }
+
+  function addRow(listId, text) {
+    const row = document.createElement("li");
+    row.textContent = text;
+    get(listId).appendChild(row);
+    return row;
+  }
+
+  function show() {
+    get("stockList").textContent = "";
+    for (const p of stock) {
+      const row = addRow("stockList", p.name + ": " + p.left + " left");
+      if (p.left <= 5) row.className = "low";
+    }
+
+    get("list").textContent = "";
+    let total = 0;
+    let profit = 0;
+    for (const sale of sales) {
+      const qty = sale.qty || 1;
+      const amount = qty * sale.price;
+      total += amount;
+      if (sale.cost !== undefined) profit += amount - qty * sale.cost;
+      const row = addRow("list", sale.item + " (" + qty + " x " + sale.price +
+        ") = " + amount + (sale.date ? " | " + sale.date : ""));
+
+      const del = document.createElement("button");
+      del.textContent = "Delete";
+      del.style.background = "#dc2626";
+      del.style.margin = "10px 0 0";
+      del.onclick = function () {
+        if (!confirm("Delete " + sale.item + "?")) return;
+        const p = find(sale.item);
+        if (sale.tracked && p) p.left += qty;
+        sales.splice(sales.indexOf(sale), 1);
+        save();
+        show();
+      };
+      row.appendChild(del);
+    }
+    get("total").textContent = total;
+    get("profit").textContent = profit;
+  }
+
+  function addStock() {
+    const name = clean(get("sname").value);
+    const count = Number(get("sqty").value);
+    const cost = Number(get("cost").value);
+    let p = find(name);
+    if (!name || count < 0 || cost < 0 || (!p && count === 0)) {
+      return alert("Enter item and number");
+    }
+    if (!cost && !(p && p.cost)) return alert("Enter buying price");
+    if (!p) {
+      p = { name: name, left: 0 };
+      stock.push(p);
+    }
+    p.left += count;
+    if (cost) p.cost = cost;
+    get("sname").value = get("sqty").value = get("cost").value = "";
+    save();
+    show();
+  }
+
+  function addSale() {
+    const name = clean(get("item").value);
+    const qty = Number(get("qty").value);
+    const price = Number(get("price").value);
+    if (!name || qty <= 0 || price <= 0) {
+      return alert("Enter item, quantity and price");
+    }
+    const p = find(name);
+    if (p && p.left < qty) return alert("Only " + p.left + " left");
+    if (p) p.left -= qty;
+    sales.push({ item: name, qty: qty, price: price, tracked: !!p,
+      cost: p ? p.cost : undefined,
+      date: new Date().toLocaleDateString("en-GB") });
+    get("item").value = get("qty").value = get("price").value = "";
+    save();
+    show();
+  }
+
+  show();
+</script>
