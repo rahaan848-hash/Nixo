@@ -1,4 +1,12 @@
+<link rel="icon" type="image/png" sizes="192x192" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
 <script>
+  window.addEventListener("load", function () {
+    document.querySelectorAll('link[href^="data:"]').forEach(function (l) {
+      l.remove();
+    });
+  });
+</script><script>
 document.addEventListener("DOMContentLoaded", function () {
   const c = document.createElement("canvas");
   c.width = c.height = 192;
