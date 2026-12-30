@@ -489,6 +489,8 @@
   <h2>Monthly report</h2>
   <input id="month" type="month" onchange="showReport()">
   <ul id="report"></ul>
+  <button onclick="shareReport()" style="background:#15803d">Send on WhatsApp</button>
+  <button onclick="saveReport()">Save report</button>
 </div>
 
 <script>
@@ -563,4 +565,23 @@
 
   setInterval(checkStock, 1000);
   openPage("sales");
+</script>
+
+<script>
+  function reportText() {
+    showReport();
+    const lines = Array.from(get("report").children, x => x.textContent);
+    return "Nixo monthly report " + get("month").value + "\n" + lines.join("\n");
+  }
+
+  function shareReport() {
+    window.open("https://wa.me/?text=" + encodeURIComponent(reportText()), "_blank");
+  }
+
+  function saveReport() {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([reportText()], { type: "text/plain" }));
+    link.download = "nixo-report-" + get("month").value + ".txt";
+    link.click();
+  }
 </script>
