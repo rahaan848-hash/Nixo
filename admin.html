@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Nixo Admin</title>
+<style>
+  body { font-family: sans-serif; background: #f2f4f8; color: #111; padding: 16px; }
+  h1 { color: #1d4ed8; }
+  input, button { display: block; box-sizing: border-box; width: 100%; padding: 14px;
+    margin-bottom: 10px; font-size: 16px; border-radius: 8px; border: 1px solid #ccc; }
+  button { background: #1d4ed8; color: white; border: none; }
+  ul { padding: 0; list-style: none; }
+  li { background: white; padding: 14px; margin-bottom: 8px; border-radius: 8px;
+    white-space: pre-line; overflow-wrap: anywhere; }
+  li button { margin: 10px 0 0; background: #15803d; }
+</style>
+
+<h1>Nixo Admin</h1>
+<div id="login">
+  <input id="email" type="email" placeholder="Admin email">
+  <input id="password" type="password" placeholder="Password">
+  <button onclick="logIn()">Log in</button>
+</div>
+<p id="message"></p>
+<div id="panel" hidden>
+  <ul id="totals"></ul>
+  <input id="search" placeholder="Search email" oninput="draw()">
+  <ul id="users"></ul>
+  <button onclick="load()">Refresh</button>
+  <button onclick="logOut()" style="background:#475569">Log out</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
+<script>
+  const get = id => document.getElementById(id);
+  const say = text => get("message").textContent = text;
+  const date = d => d ? new Date(d).toLocaleString("en-GB",
+    { timeZone: "Africa/Kampala", dateStyle: "medium", timeStyle: "short" }) : "never";
+  let db, users = [];
+
+  if (window.supabase) {
+    db = window.supabase.createClient("https://imnorjubmqpynlcubwkz.supabase.co",
+      "sb_publishable_-RJ3r0yc4Y4NVg7P-jKA2Q_9KI5OWE3",
+      { auth: { persistSession: false, storageKey: "nixoAdmin" } });
+  } else {
+    say("Could not load. Check your internet and refresh.");
+  }
+
+  async function logIn() {
+    if (!db) return;
+    say("Please wait...");
+    const { error } = await db.auth.signInWithPassword(
+      { email: get("email").value.trim(), password: get("password").value });
+    if (error) return say(error.message);
+    get("password").value = "";
+    await load();
+  }
+
+  async function load() {
+    say("Loading...");
+    const { data, error } = await db.rpc("admin_list");
+    if (error) {
+      get("panel").hidden = true;
+      get("login").hidden = false;
+      return say(error.message);
+    }
+    users = data;
+    get("login").hidden = true;
+    get("panel").hidden = false;
+    say("");
+    draw();
+  }
+
+  function item(list, text) {
+    const li = document.createElement("li");
+    li.textContent = text;
+    get(list).appendChild(li);
+    return li;
+  }
+
+  const isOwner = u => new Date(u.paid_until).getFullYear() >= 2090;
+
+  function draw() {
+    const now = new Date();
+    const customers = users.filter(u => !isOwner(u));
+    const active = customers.filter(u => new Date(u.paid_until) > now);
+    get("totals").textContent = "";
+    item("totals", "Customers: " + customers.length +
+      "\nActive (trial or paid): " + active.length +
+      "\nEnded: " + (customers.length - active.length) +
+      "\nMoney recorded: UGX " +
+      users.reduce((sum, u) => sum + Number(u.total_paid), 0).toLocaleString("en-US"));
+
+    get("users").textContent = "";
+    const search = get("search").value.trim().toLowerCase();
+    for (const u of customers) {
+      if (!u.email.toLowerCase().includes(search)) continue;
+      const ended = new Date(u.paid_until) <= now;
+      const li = item("users", u.email +
+        "\nJoined: " + date(u.joined) +
+        "\nLast record saved: " + date(u.last_saved) +
+        (ended ? "\nENDED: " : "\nActive until: ") + date(u.paid_until) +
+        "\nTotal paid: UGX " + Number(u.total_paid).toLocaleString("en-US"));
+      const button = document.createElement("button");
+      button.textContent = "Payment received: add 30 days";
+      button.onclick = () => activate(u, button);
+      li.appendChild(button);
+    }
+  }
+
+  async function activate(u, button) {
+    if (!confirm("Have you seen UGX 35,000 in your Mobile Money from " + u.email + "?")) return;
+    button.disabled = true;
+    const { error } = await db.rpc("admin_activate", { target: u.id });
+    if (error) {
+      button.disabled = false;
+      return alert("Could not confirm: " + error.message + ". Tap Refresh before trying again.");
+    }
+    await load();
+  }
+
+  async function logOut() {
+    await db.auth.signOut({ scope: "local" });
+    location.reload();
+  }
+</script>
