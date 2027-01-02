@@ -424,7 +424,7 @@
       "sb_publishable_-RJ3r0yc4Y4NVg7P-jKA2Q_9KI5OWE3");
     say("");
     db.auth.onAuthStateChange(function (event, session) {
-      setTimeout(() => onSession(session), 0);
+      setTimeout(() => onSession(session || JSON.parse(localStorage.getItem("sb-imnorjubmqpynlcubwkz-auth-token"))), 0);
     });
   }
 
